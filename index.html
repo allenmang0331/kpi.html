@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教練 KPI 試算工具</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f0f;
+    --surface: #181818;
+    --surface2: #222222;
+    --border: #2e2e2e;
+    --accent: #c8f135;
+    --accent2: #7ee8a2;
+    --text: #f0f0f0;
+    --muted: #888;
+    --warn: #f5a623;
+    --danger: #ff6b6b;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans TC', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    padding: 2rem 1rem 4rem;
+  }
+
+  .container { max-width: 860px; margin: 0 auto; }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1.5rem;
+  }
+  header h1 {
+    font-size: 1.4rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+  }
+  header span {
+    font-family: 'DM Mono', monospace;
+    font-size: .75rem;
+    color: var(--accent);
+    background: rgba(200,241,53,.08);
+    padding: .2rem .6rem;
+    border-radius: 20px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.2rem;
+    margin-bottom: 1.2rem;
+  }
+  @media(max-width:600px){ .grid{ grid-template-columns:1fr; } }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.4rem 1.6rem;
+  }
+  .card-title {
+    font-size: .7rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1.1rem;
+    font-weight: 500;
+  }
+
+  .field { margin-bottom: 1rem; }
+  .field:last-child { margin-bottom: 0; }
+  label {
+    display: block;
+    font-size: .8rem;
+    color: var(--muted);
+    margin-bottom: .4rem;
+  }
+
+  input[type="number"], select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: .55rem .8rem;
+    border-radius: 8px;
+    font-size: .95rem;
+    font-family: 'DM Mono', monospace;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input[type="number"]:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .range-val {
+    font-family: 'DM Mono', monospace;
+    font-size: .85rem;
+    color: var(--accent);
+    min-width: 3rem;
+    text-align: right;
+  }
+
+  /* Results */
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 1rem;
+    margin-bottom: 1.2rem;
+  }
+  @media(max-width:600px){ .result-grid{ grid-template-columns:1fr 1fr; } }
+
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem 1.4rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .4s ease;
+  }
+  .stat.lit::after { transform: scaleX(1); }
+  .stat-label {
+    font-size: .7rem;
+    color: var(--muted);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-bottom: .5rem;
+  }
+  .stat-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 500;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .stat-sub {
+    font-size: .72rem;
+    color: var(--muted);
+    margin-top: .3rem;
+  }
+
+  /* Breakdown table */
+  .breakdown {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 1.2rem;
+  }
+  .breakdown-header {
+    padding: .9rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+    font-size: .7rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .breakdown table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: .85rem;
+  }
+  .breakdown td {
+    padding: .7rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .breakdown tr:last-child td { border-bottom: none; }
+  .breakdown td:last-child {
+    text-align: right;
+    font-family: 'DM Mono', monospace;
+    font-size: .9rem;
+  }
+  .breakdown .row-label { color: var(--muted); }
+  .breakdown .row-pos { color: var(--accent2); }
+  .breakdown .row-neg { color: var(--danger); }
+  .breakdown .row-total td { border-top: 1px solid var(--border); font-weight: 500; }
+  .breakdown .row-total td:last-child { color: var(--accent); font-size: 1rem; }
+
+  /* Status badge */
+  .status-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem 1.4rem;
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    font-size: .85rem;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .3rem .8rem;
+    border-radius: 20px;
+    font-size: .75rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .badge-ok { background: rgba(126,232,162,.15); color: var(--accent2); }
+  .badge-warn { background: rgba(245,166,35,.15); color: var(--warn); }
+  .badge-bad { background: rgba(255,107,107,.15); color: var(--danger); }
+  .status-msg { color: var(--muted); line-height: 1.5; }
+
+  /* Section divider */
+  .section-title {
+    font-size: .7rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: .8rem;
+    font-weight: 500;
+    padding-left: .2rem;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>教練 KPI 試算工具</h1>
+    <span>Pilates Studio</span>
+  </header>
+
+  <!-- Inputs Section -->
+  <p class="section-title">基本設定</p>
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">薪資結構</div>
+      <div class="field">
+        <label>底薪（元）</label>
+        <input type="number" id="base" value="50000" min="0" step="1000">
+      </div>
+      <div class="field">
+        <label>開始抽成門檻（堂/月）</label>
+        <div class="range-row">
+          <input type="range" id="threshold" min="20" max="120" value="80" step="5">
+          <span class="range-val" id="threshold-val">80 堂</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">抽成設定</div>
+      <div class="field">
+        <label>私教課抽成（元/堂）</label>
+        <input type="number" id="private-commission" value="300" min="0" step="50">
+      </div>
+      <div class="field">
+        <label>團課抽成（元/堂）</label>
+        <input type="number" id="group-commission" value="150" min="0" step="50">
+      </div>
+      <div class="field">
+        <label>體驗課抽成（元/堂）</label>
+        <input type="number" id="trial-commission" value="150" min="0" step="50">
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">每月實際上課堂數</div>
+      <div class="field">
+        <label>私教課（堂）</label>
+        <div class="range-row">
+          <input type="range" id="private-classes" min="0" max="100" value="30" step="1">
+          <span class="range-val" id="private-val">30</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>團課（堂）</label>
+        <div class="range-row">
+          <input type="range" id="group-classes" min="0" max="150" value="60" step="1">
+          <span class="range-val" id="group-val">60</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>體驗課（堂）</label>
+        <div class="range-row">
+          <input type="range" id="trial-classes" min="0" max="30" value="5" step="1">
+          <span class="range-val" id="trial-val">5</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">業績獎金設定</div>
+      <div class="field">
+        <label>月業績目標（元）</label>
+        <input type="number" id="sales-target" value="300000" min="0" step="10000">
+      </div>
+      <div class="field">
+        <label>達標獎金（元）</label>
+        <input type="number" id="bonus-hit" value="5000" min="0" step="500">
+      </div>
+      <div class="field">
+        <label>超標獎金（超過目標，元/萬）</label>
+        <input type="number" id="bonus-over" value="1000" min="0" step="100">
+      </div>
+      <div class="field">
+        <label>本月實際業績（元）</label>
+        <input type="number" id="sales-actual" value="350000" min="0" step="10000">
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">續約獎金</div>
+      <div class="field">
+        <label>本月續約學員人數</label>
+        <div class="range-row">
+          <input type="range" id="renewals" min="0" max="20" value="3" step="1">
+          <span class="range-val" id="renewals-val">3 人</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>每位續約獎金（元）</label>
+        <input type="number" id="renewal-bonus" value="500" min="0" step="100">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">勞健保與扣款</div>
+      <div class="field">
+        <label>勞健保自付額（元）</label>
+        <input type="number" id="insurance" value="2800" min="0" step="100">
+      </div>
+      <div class="field">
+        <label>未達門檻扣款（元）</label>
+        <input type="number" id="penalty" value="0" min="0" step="500">
+        <span style="font-size:.72rem;color:var(--muted);margin-top:.3rem;display:block">若堂數未達門檻時的扣薪金額</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <p class="section-title" style="margin-top:1.8rem">試算結果</p>
+
+  <div class="result-grid">
+    <div class="stat" id="stat-total">
+      <div class="stat-label">月薪合計</div>
+      <div class="stat-value" id="r-total">$ 0</div>
+      <div class="stat-sub">稅前、扣保前</div>
+    </div>
+    <div class="stat" id="stat-net">
+      <div class="stat-label">實領金額</div>
+      <div class="stat-value" id="r-net">$ 0</div>
+      <div class="stat-sub">扣勞健保後</div>
+    </div>
+    <div class="stat" id="stat-classes">
+      <div class="stat-label">總堂數</div>
+      <div class="stat-value" id="r-classes">0 堂</div>
+      <div class="stat-sub">私教＋團課＋體驗</div>
+    </div>
+    <div class="stat" id="stat-commission">
+      <div class="stat-label">抽成小計</div>
+      <div class="stat-value" id="r-commission">$ 0</div>
+      <div class="stat-sub">達門檻後計算</div>
+    </div>
+    <div class="stat" id="stat-salesbonus">
+      <div class="stat-label">業績獎金</div>
+      <div class="stat-value" id="r-salesbonus">$ 0</div>
+      <div class="stat-sub" id="r-salesbonus-sub"> </div>
+    </div>
+    <div class="stat" id="stat-renewal">
+      <div class="stat-label">續約獎金</div>
+      <div class="stat-value" id="r-renewal">$ 0</div>
+      <div class="stat-sub" id="r-renewal-sub"> </div>
+    </div>
+  </div>
+
+  <div class="breakdown">
+    <div class="breakdown-header">薪資明細</div>
+    <table>
+      <tr><td class="row-label">底薪</td><td class="row-pos" id="b-base">$ 0</td></tr>
+      <tr><td class="row-label">私教課抽成</td><td class="row-pos" id="b-private">$ 0</td></tr>
+      <tr><td class="row-label">團課抽成</td><td class="row-pos" id="b-group">$ 0</td></tr>
+      <tr><td class="row-label">體驗課抽成</td><td class="row-pos" id="b-trial">$ 0</td></tr>
+      <tr><td class="row-label">業績獎金</td><td class="row-pos" id="b-sales">$ 0</td></tr>
+      <tr><td class="row-label">續約獎金</td><td class="row-pos" id="b-renewal">$ 0</td></tr>
+      <tr><td class="row-label">未達門檻扣款</td><td class="row-neg" id="b-penalty">$ 0</td></tr>
+      <tr><td class="row-label">勞健保（自付）</td><td class="row-neg" id="b-insurance">$ 0</td></tr>
+      <tr class="row-total"><td>實領合計</td><td id="b-total">$ 0</td></tr>
+    </table>
+  </div>
+
+  <div class="status-bar" id="status-bar">
+    <span class="badge" id="status-badge"> </span>
+    <span class="status-msg" id="status-msg"> </span>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => '$ ' + Math.round(n).toLocaleString('zh-TW');
+
+function linkRange(rangeId, valId, suffix='') {
+  const r = $(rangeId), v = $(valId);
+  r.addEventListener('input', () => { v.textContent = r.value + suffix; calc(); });
+}
+
+linkRange('threshold','threshold-val',' 堂');
+linkRange('private-classes','private-val');
+linkRange('group-classes','group-val');
+linkRange('trial-classes','trial-val');
+linkRange('renewals','renewals-val',' 人');
+
+['base','private-commission','group-commission','trial-commission',
+ 'sales-target','bonus-hit','bonus-over','sales-actual',
+ 'renewal-bonus','insurance','penalty'].forEach(id => {
+  $(id).addEventListener('input', calc);
+});
+
+function calc() {
+  const base = +$('base').value || 0;
+  const threshold = +$('threshold').value || 0;
+  const pComm = +$('private-commission').value || 0;
+  const gComm = +$('group-commission').value || 0;
+  const tComm = +$('trial-commission').value || 0;
+  const pClasses = +$('private-classes').value || 0;
+  const gClasses = +$('group-classes').value || 0;
+  const tClasses = +$('trial-classes').value || 0;
+  const salesTarget = +$('sales-target').value || 0;
+  const bonusHit = +$('bonus-hit').value || 0;
+  const bonusOver = +$('bonus-over').value || 0;
+  const salesActual = +$('sales-actual').value || 0;
+  const renewals = +$('renewals').value || 0;
+  const renewalBonus = +$('renewal-bonus').value || 0;
+  const insurance = +$('insurance').value || 0;
+  const penalty = +$('penalty').value || 0;
+
+  const totalClasses = pClasses + gClasses + tClasses;
+  const meetsThreshold = totalClasses >= threshold;
+
+  // Commission
+  let privComm = 0, grpComm = 0, triComm = 0;
+  if (meetsThreshold) {
+    privComm = pClasses * pComm;
+    grpComm = gClasses * gComm;
+    triComm = tClasses * tComm;
+  }
+  const totalComm = privComm + grpComm + triComm;
+
+  // Sales bonus
+  let salesBonus = 0;
+  if (salesActual >= salesTarget) {
+    salesBonus = bonusHit;
+    const overAmount = salesActual - salesTarget;
+    salesBonus += Math.floor(overAmount / 10000) * bonusOver;
+  }
+
+  // Renewal bonus
+  const renewalTotal = renewals * renewalBonus;
+
+  // Penalty
+  const actualPenalty = meetsThreshold ? 0 : penalty;
+
+  // Totals
+  const grossTotal = base + totalComm + salesBonus + renewalTotal;
+  const netTotal = grossTotal - actualPenalty - insurance;
+
+  // Update stats
+  $('r-total').textContent = fmt(grossTotal);
+  $('r-net').textContent = fmt(netTotal);
+  $('r-classes').textContent = totalClasses + ' 堂';
+  $('r-commission').textContent = fmt(totalComm);
+  $('r-salesbonus').textContent = fmt(salesBonus);
+  $('r-salesbonus-sub').textContent = salesActual >= salesTarget
+    ? `超標 ${fmt(salesActual - salesTarget)}`
+    : `差 ${fmt(salesTarget - salesActual)} 達標`;
+  $('r-renewal').textContent = fmt(renewalTotal);
+  $('r-renewal-sub').textContent = renewals + ' 人 × ' + fmt(renewalBonus);
+
+  // Breakdown
+  $('b-base').textContent = fmt(base);
+  $('b-private').textContent = meetsThreshold ? fmt(privComm) : '未達門檻 $0';
+  $('b-group').textContent = meetsThreshold ? fmt(grpComm) : '未達門檻 $0';
+  $('b-trial').textContent = meetsThreshold ? fmt(triComm) : '未達門檻 $0';
+  $('b-sales').textContent = fmt(salesBonus);
+  $('b-renewal').textContent = fmt(renewalTotal);
+  $('b-penalty').textContent = actualPenalty > 0 ? '- ' + fmt(actualPenalty) : '$0';
+  $('b-insurance').textContent = '- ' + fmt(insurance);
+  $('b-total').textContent = fmt(netTotal);
+
+  // Lit animation
+  ['stat-total','stat-net','stat-classes','stat-commission','stat-salesbonus','stat-renewal'].forEach(id => {
+    const el = $(id);
+    el.classList.remove('lit');
+    requestAnimationFrame(() => el.classList.add('lit'));
+  });
+
+  // Status
+  const badge = $('status-badge');
+  const msg = $('status-msg');
+  if (!meetsThreshold) {
+    badge.className = 'badge badge-bad';
+    badge.textContent = '⚠ 未達門檻';
+    msg.textContent = `堂數不足，尚需 ${threshold - totalClasses} 堂才能開始抽成。目前無課程抽成收入。`;
+  } else if (salesActual >= salesTarget) {
+    badge.className = 'badge badge-ok';
+    badge.textContent = '✓ 達標';
+    msg.textContent = `堂數達標，業績超標 ${fmt(salesActual - salesTarget)}，額外獲得超標獎金。`;
+  } else {
+    badge.className = 'badge badge-warn';
+    badge.textContent = '△ 抽成達標';
+    msg.textContent = `堂數達標可計算抽成，但業績尚差 ${fmt(salesTarget - salesActual)} 才能觸發業績獎金。`;
+  }
+}
+
+calc();
+</script>
+</body>
+</html>
